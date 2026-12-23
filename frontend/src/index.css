@@ -231,6 +231,12 @@ textarea {
   color: var(--muted);
 }
 
+.auth-forgot {
+  margin: -8px 0 12px;
+  text-align: right;
+}
+
+.auth-forgot button,
 .auth-switch button {
   padding: 4px;
   color: var(--accent);

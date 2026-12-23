@@ -84,11 +84,17 @@ function validateTask(task, requireAll) {
   return null;
 }
 
+function isValidEmail(email) {
+  return typeof email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
 // Returns an error message, or null when the email and password are valid
 function validateAccount(email, password) {
-  if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-    return "Please enter a valid email address.";
-  }
+  if (!isValidEmail(email)) return "Please enter a valid email address.";
+  return validatePassword(password);
+}
+
+function validatePassword(password) {
   if (typeof password !== "string" || password.length < 8 || password.length > 72) {
     return "Password must be 8 to 72 characters.";
   }
@@ -133,6 +139,7 @@ async function requireUser(req, res, next) {
       throw error;
     }
     req.userId = data.user.id;
+    req.token = token;
     next();
   } catch (error) {
     sendServerError(res, error);
@@ -145,9 +152,30 @@ function sendServerError(res, error) {
   res.status(500).json({ message: "Something went wrong on the server." });
 }
 
+// Known Supabase Auth problems and the answers we send for them
+const AUTH_ERRORS = {
+  // The same message for a wrong email or password gives nothing away
+  invalid_credentials: [401, "Email or password is incorrect."],
+  email_not_confirmed: [403, "Please confirm your email first. Open the link we sent you."],
+  user_already_exists: [400, "An account with this email already exists."],
+  email_exists: [400, "An account with this email already exists."],
+  weak_password: [400, "Please choose a stronger password."],
+  email_address_invalid: [400, "Please enter a valid email address."],
+  validation_failed: [400, "Please enter a valid email address."],
+};
+
+function sendAuthError(res, error) {
+  if (error.status === 429) {
+    return res.status(429).json({ message: "Too many attempts. Please wait and try again." });
+  }
+  const known = AUTH_ERRORS[error.code];
+  if (known) return res.status(known[0]).json({ message: known[1] });
+  sendServerError(res, error);
+}
+
 // ---------- Account routes ----------
 
-// POST: create an account, then sign in
+// POST: create an account
 app.post("/api/auth/signup", async (req, res) => {
   try {
     const { email, password } = req.body ?? {};
@@ -155,26 +183,22 @@ app.post("/api/auth/signup", async (req, res) => {
     if (message) return res.status(400).json({ message });
 
     // Supabase stores only a hash of the password, never the password itself.
-    // email_confirm: true means no confirmation email is needed.
-    const { error } = await supabase.auth.admin.createUser({
+    // It also emails a confirmation link that opens our frontend.
+    const authClient = createClient(SUPABASE_URL, SUPABASE_KEY, clientOptions);
+    const { data, error } = await authClient.auth.signUp({
       email: email.trim(),
       password,
-      email_confirm: true,
+      options: { emailRedirectTo: CLIENT_URL },
     });
-    if (error?.code === "email_exists") {
-      return res.status(400).json({ message: "An account with this email already exists." });
-    }
-    if (error?.code === "weak_password") {
-      return res.status(400).json({ message: "Please choose a stronger password." });
-    }
-    if (error?.code === "email_address_invalid" || error?.code === "validation_failed") {
-      return res.status(400).json({ message: "Please enter a valid email address." });
-    }
     if (error) throw error;
 
-    res.status(201).json(await signIn(email.trim(), password));
+    // There is a session only when "Confirm email" is turned off in Supabase
+    if (data.session) return res.status(201).json(toSession(data));
+    res.status(201).json({
+      message: "Check your email and open the link to confirm your account. If you already have an account, sign in.",
+    });
   } catch (error) {
-    sendServerError(res, error);
+    sendAuthError(res, error);
   }
 });
 
@@ -187,14 +211,45 @@ app.post("/api/auth/login", async (req, res) => {
     }
     res.json(await signIn(email.trim(), password));
   } catch (error) {
-    // The same message for a wrong email or password gives nothing away
-    if (error.code === "invalid_credentials") {
-      return res.status(401).json({ message: "Email or password is incorrect." });
+    sendAuthError(res, error);
+  }
+});
+
+// POST: email a link for choosing a new password
+app.post("/api/auth/forgot-password", async (req, res) => {
+  try {
+    const { email } = req.body ?? {};
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ message: "Please enter a valid email address." });
     }
-    if (error.status === 429) {
-      return res.status(429).json({ message: "Too many attempts. Please wait and try again." });
-    }
-    sendServerError(res, error);
+    const authClient = createClient(SUPABASE_URL, SUPABASE_KEY, clientOptions);
+    const { error } = await authClient.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: CLIENT_URL,
+    });
+    if (error) throw error;
+    // The same answer for every email, so nobody can find out who has an account
+    res.json({ message: "If this email has an account, we have sent a link to reset the password." });
+  } catch (error) {
+    sendAuthError(res, error);
+  }
+});
+
+// POST: save the new password. The token comes from the link in the email.
+app.post("/api/auth/reset-password", requireUser, async (req, res) => {
+  try {
+    const { password } = req.body ?? {};
+    const message = validatePassword(password);
+    if (message) return res.status(400).json({ message });
+
+    const { error } = await supabase.auth.admin.updateUserById(req.userId, { password });
+    if (error) throw error;
+
+    // Sign out every device that used the old password. An error here is fine:
+    // it means Supabase has already ended the sessions.
+    await supabase.auth.admin.signOut(req.token, "global");
+    res.json({ message: "Password changed. Sign in with your new password." });
+  } catch (error) {
+    sendAuthError(res, error);
   }
 });
 

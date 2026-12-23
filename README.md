@@ -74,6 +74,18 @@ npm run dev
 
 Open http://localhost:5173
 
+## Email settings in Supabase
+
+Accounts are confirmed by email, and a forgotten password is reset by email.
+In the Supabase dashboard, open Authentication and set:
+
+1. **URL Configuration**: Site URL is the frontend address. Add `http://localhost:5173` to Redirect URLs.
+2. **Sign In / Providers**: Confirm email is on.
+3. **Emails > SMTP Settings**: enter an email sender. For Gmail the host is `smtp.gmail.com`, the port is `465`,
+   and the password is a Google app password, not the normal Gmail password.
+
+Without an SMTP sender, Supabase only sends test emails to members of the project's own team.
+
 ## API
 
 Every `/api/tasks` request needs the header `Authorization: Bearer TOKEN`.
@@ -83,8 +95,10 @@ Task requests without a valid token return 401.
 
 | Method | URL | Purpose | Success | Errors |
 |---|---|---|---|---|
-| POST | `/api/auth/signup` | Create an account | 201 | 400, 500 |
-| POST | `/api/auth/login` | Sign in | 200 | 400, 401, 429, 500 |
+| POST | `/api/auth/signup` | Create an account and email a confirmation link | 201 | 400, 429, 500 |
+| POST | `/api/auth/login` | Sign in | 200 | 400, 401, 403, 429, 500 |
+| POST | `/api/auth/forgot-password` | Email a password reset link | 200 | 400, 429, 500 |
+| POST | `/api/auth/reset-password` | Save a new password (needs the token from the link) | 200 | 400, 401, 500 |
 | POST | `/api/auth/refresh` | Get a new token | 200 | 401, 500 |
 | GET | `/api/tasks` | All tasks of the user | 200 | 401, 500 |
 | GET | `/api/tasks/:id` | One task | 200 | 401, 404, 500 |
