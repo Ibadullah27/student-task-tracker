@@ -31,6 +31,9 @@ function App() {
   const [actionError, setActionError] = useState(""); // problem with a card button
   const [editingTask, setEditingTask] = useState(null); // null = adding
 
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+
   // The empty [] means: load the tasks once, when the page opens
   useEffect(() => {
     async function loadTasks() {
@@ -87,9 +90,36 @@ function App() {
     }
   }
 
+  // One click switches Pending to Done, or Done to Pending
+  async function toggleStatus(task) {
+    setActionError("");
+    try {
+      const changedTask = await sendRequest(`${TASKS_URL}/${task.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: task.status === "Pending" ? "Done" : "Pending",
+        }),
+      });
+      replaceTask(changedTask);
+    } catch (error) {
+      setActionError(error.message);
+    }
+  }
+
+  // Counted from ALL tasks, so search and filter never change it
+  const pendingCount = tasks.filter((task) => task.status === "Pending").length;
+
+  // A separate list for the screen: a task must match the search AND the filter
+  const visibleTasks = tasks.filter(
+    (task) =>
+      task.title.toLowerCase().includes(search.trim().toLowerCase()) &&
+      (statusFilter === "All" || task.status === statusFilter)
+  );
+
   return (
     <>
-      <Header />
+      <Header pendingCount={pendingCount} />
       <main className="layout">
         {/* A new key makes React build a fresh form for the selected task */}
         <TaskForm
@@ -100,13 +130,40 @@ function App() {
         />
         <section>
           <h2>Tasks</h2>
+          <div className="toolbar">
+            <input
+              type="search"
+              aria-label="Search by title"
+              placeholder="Search by title"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <div className="filters" role="group" aria-label="Filter by status">
+              {["All", "Pending", "Done"].map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  aria-pressed={statusFilter === status}
+                  onClick={() => setStatusFilter(status)}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
+          </div>
           {actionError && <p className="form-error" role="alert">{actionError}</p>}
           <TaskList
-            tasks={tasks}
+            tasks={visibleTasks}
             loading={loading}
             error={error}
+            emptyMessage={
+              tasks.length === 0
+                ? "No tasks yet. Add your first task using the form."
+                : "No tasks match your search or filter."
+            }
             onEdit={setEditingTask}
             onDelete={deleteTask}
+            onToggle={toggleStatus}
           />
         </section>
       </main>

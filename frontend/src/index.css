@@ -43,6 +43,11 @@ ul {
   max-width: 1040px;
   margin: 0 auto;
   padding: 20px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 24px;
 }
 
 .header h1 {
@@ -147,6 +152,45 @@ textarea {
   cursor: wait;
 }
 
+/* Search box and status filter */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.toolbar input {
+  flex: 1 1 200px;
+  width: auto;
+}
+
+.filters {
+  display: flex;
+  border: 1px solid #8593a5;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.filters button {
+  min-height: 42px;
+  padding: 6px 14px;
+  color: var(--accent);
+  background: var(--surface);
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filters button[aria-pressed="true"] {
+  color: #ffffff;
+  background: var(--accent);
+}
+
+.filters button:focus-visible {
+  outline-offset: -3px;
+}
+
 /* Task cards */
 .task-list {
   list-style: none;
@@ -212,6 +256,31 @@ textarea {
 
 .details dd {
   font-weight: 600;
+}
+
+/* Priority: High red, Medium orange, Low green */
+.details .priority {
+  padding: 0 8px;
+  border-radius: 4px;
+}
+
+.priority-high {
+  color: #a11b14;
+  background: #fbdcd9;
+}
+
+.priority-medium {
+  color: #8a3d00;
+  background: #ffdcb3;
+}
+
+.priority-low {
+  color: #1c6434;
+  background: #d5eedc;
+}
+
+.details .overdue {
+  color: var(--error);
 }
 
 /* Smaller buttons: card actions and Cancel */

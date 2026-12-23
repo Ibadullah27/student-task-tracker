@@ -9,8 +9,20 @@ function formatDate(dueDate) {
   });
 }
 
+// Today's date as YYYY-MM-DD from the user's own calendar.
+// toISOString() is not used because it gives the UTC date.
+function getLocalToday() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
 // Shows one task with its buttons
-function TaskCard({ task, onEdit, onDelete }) {
+function TaskCard({ task, onEdit, onDelete, onToggle }) {
+  // YYYY-MM-DD text can be compared directly. Due today is not overdue.
+  const isOverdue = task.status === "Pending" && task.dueDate < getLocalToday();
+
   return (
     <li className="card">
       <div className="card-top">
@@ -23,15 +35,21 @@ function TaskCard({ task, onEdit, onDelete }) {
       <dl className="details">
         <div>
           <dt>Priority</dt>
-          <dd>{task.priority}</dd>
+          <dd className={`priority priority-${task.priority.toLowerCase()}`}>
+            {task.priority}
+          </dd>
         </div>
         <div>
           <dt>Due</dt>
           <dd>{formatDate(task.dueDate)}</dd>
+          {isOverdue && <dd className="overdue">Overdue</dd>}
         </div>
       </dl>
 
       <div className="actions">
+        <button type="button" onClick={() => onToggle(task)}>
+          {task.status === "Pending" ? "Mark as Done" : "Mark as Pending"}
+        </button>
         <button type="button" onClick={() => onEdit(task)}>Edit</button>
         <button type="button" className="danger" onClick={() => onDelete(task)}>
           Delete
