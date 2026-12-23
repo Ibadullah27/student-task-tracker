@@ -11,8 +11,14 @@ if (!SUPABASE_URL || !SUPABASE_KEY || !CLIENT_URL) {
   throw new Error("Set SUPABASE_URL, SUPABASE_KEY and CLIENT_URL first.");
 }
 
+// The server must not remember a signed-in user between requests
+const clientOptions = { auth: { persistSession: false, autoRefreshToken: false } };
+
 // Only the backend talks to the database
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, clientOptions);
+
+// Columns sent to the frontend (user_id stays on the server)
+const TASK_COLUMNS = "id, title, description, priority, dueDate, status";
 
 const app = express();
 app.use(cors({ origin: CLIENT_URL })); // only our frontend may call this API
@@ -78,18 +84,118 @@ function validateTask(task, requireAll) {
   return null;
 }
 
+// Returns an error message, or null when the email and password are valid
+function validateAccount(email, password) {
+  if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    return "Please enter a valid email address.";
+  }
+  if (typeof password !== "string" || password.length < 8 || password.length > 72) {
+    return "Password must be 8 to 72 characters.";
+  }
+  return null;
+}
+
+// Checks the email and password with Supabase Auth.
+// A new client is used each time, so one user's session never
+// mixes with another user's or with the main database client.
+async function signIn(email, password) {
+  const authClient = createClient(SUPABASE_URL, SUPABASE_KEY, clientOptions);
+  const { data, error } = await authClient.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  return { token: data.session.access_token, email: data.user.email };
+}
+
+// Runs before every task route: finds out who is making the request
+async function requireUser(req, res, next) {
+  try {
+    const [type, token] = (req.headers.authorization || "").split(" ");
+    if (type !== "Bearer" || !token) {
+      return res.status(401).json({ message: "Please sign in first." });
+    }
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error) {
+      if (error.status >= 400 && error.status < 500 && error.status !== 429) {
+        return res
+          .status(401)
+          .json({ message: "Your session has expired. Please sign in again." });
+      }
+      throw error;
+    }
+    req.userId = data.user.id;
+    next();
+  } catch (error) {
+    sendServerError(res, error);
+  }
+}
+
 // Logs the real problem for the developer, sends a safe message to the user
 function sendServerError(res, error) {
   console.error("Server error:", error.message);
   res.status(500).json({ message: "Something went wrong on the server." });
 }
 
-// ---------- Routes ----------
+// ---------- Account routes ----------
 
-// GET all tasks
+// POST: create an account, then sign in
+app.post("/api/auth/signup", async (req, res) => {
+  try {
+    const { email, password } = req.body ?? {};
+    const message = validateAccount(email, password);
+    if (message) return res.status(400).json({ message });
+
+    // Supabase stores only a hash of the password, never the password itself.
+    // email_confirm: true means no confirmation email is needed.
+    const { error } = await supabase.auth.admin.createUser({
+      email: email.trim(),
+      password,
+      email_confirm: true,
+    });
+    if (error?.code === "email_exists") {
+      return res.status(400).json({ message: "An account with this email already exists." });
+    }
+    if (error?.code === "weak_password") {
+      return res.status(400).json({ message: "Please choose a stronger password." });
+    }
+    if (error?.code === "email_address_invalid" || error?.code === "validation_failed") {
+      return res.status(400).json({ message: "Please enter a valid email address." });
+    }
+    if (error) throw error;
+
+    res.status(201).json(await signIn(email.trim(), password));
+  } catch (error) {
+    sendServerError(res, error);
+  }
+});
+
+// POST: sign in to an existing account
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const { email, password } = req.body ?? {};
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
+      return res.status(400).json({ message: "Email and password are required." });
+    }
+    res.json(await signIn(email.trim(), password));
+  } catch (error) {
+    // The same message for a wrong email or password gives nothing away
+    if (error.code === "invalid_credentials") {
+      return res.status(401).json({ message: "Email or password is incorrect." });
+    }
+    if (error.status === 429) {
+      return res.status(429).json({ message: "Too many attempts. Please wait and try again." });
+    }
+    sendServerError(res, error);
+  }
+});
+
+// ---------- Task routes ----------
+
+app.use("/api/tasks", requireUser); // every task route needs a signed-in user
+
+// GET all tasks of this user
 app.get("/api/tasks", async (req, res) => {
   try {
-    const { data, error } = await supabase.from("tasks").select("*").order("id");
+    const { data, error } = await supabase
+      .from("tasks").select(TASK_COLUMNS).eq("user_id", req.userId).order("id");
     if (error) throw error; // Supabase returns errors instead of throwing them
     res.json(data);
   } catch (error) {
@@ -105,7 +211,8 @@ app.get("/api/tasks/:id", async (req, res) => {
 
     // maybeSingle() gives null when no row matches
     const { data, error } = await supabase
-      .from("tasks").select("*").eq("id", id).maybeSingle();
+      .from("tasks").select(TASK_COLUMNS)
+      .eq("id", id).eq("user_id", req.userId).maybeSingle();
     if (error) throw error;
     if (!data) return res.status(404).json({ message: "Task not found." });
     res.json(data);
@@ -123,7 +230,8 @@ app.post("/api/tasks", async (req, res) => {
 
     // If status is missing, the database sets it to Pending
     const { data, error } = await supabase
-      .from("tasks").insert(task).select().single();
+      .from("tasks").insert({ ...task, user_id: req.userId })
+      .select(TASK_COLUMNS).single();
     if (error) throw error;
     res.status(201).json(data);
   } catch (error) {
@@ -148,7 +256,9 @@ async function updateTask(req, res, requireAll) {
 
     // Fields that were not sent keep their old values
     const { data, error } = await supabase
-      .from("tasks").update(task).eq("id", id).select().maybeSingle();
+      .from("tasks").update(task)
+      .eq("id", id).eq("user_id", req.userId) // only the owner can change it
+      .select(TASK_COLUMNS).maybeSingle();
     if (error) throw error;
     if (!data) return res.status(404).json({ message: "Task not found." });
     res.json(data);
@@ -170,7 +280,9 @@ app.delete("/api/tasks/:id", async (req, res) => {
     if (!isValidId(id)) return res.status(404).json({ message: "Task not found." });
 
     const { data, error } = await supabase
-      .from("tasks").delete().eq("id", id).select().maybeSingle();
+      .from("tasks").delete()
+      .eq("id", id).eq("user_id", req.userId)
+      .select("id").maybeSingle();
     if (error) throw error;
     if (!data) return res.status(404).json({ message: "Task not found." });
     res.json({ message: "Task deleted successfully." });
