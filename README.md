@@ -78,12 +78,14 @@ Open http://localhost:5173
 
 Every `/api/tasks` request needs the header `Authorization: Bearer TOKEN`.
 The sign-up and login requests return the token, which lasts one hour by default.
+They also return a refresh token, which the app uses to get a new token automatically.
 Task requests without a valid token return 401.
 
 | Method | URL | Purpose | Success | Errors |
 |---|---|---|---|---|
 | POST | `/api/auth/signup` | Create an account | 201 | 400, 500 |
 | POST | `/api/auth/login` | Sign in | 200 | 400, 401, 429, 500 |
+| POST | `/api/auth/refresh` | Get a new token | 200 | 401, 500 |
 | GET | `/api/tasks` | All tasks of the user | 200 | 401, 500 |
 | GET | `/api/tasks/:id` | One task | 200 | 401, 404, 500 |
 | POST | `/api/tasks` | Create a task | 201 | 400, 401, 500 |

@@ -95,6 +95,17 @@ function validateAccount(email, password) {
   return null;
 }
 
+// The part of a Supabase session that the frontend needs.
+// token: proves who the user is, lasts about an hour.
+// refreshToken: gets a new token without asking for the password again.
+function toSession({ session, user }) {
+  return {
+    token: session.access_token,
+    refreshToken: session.refresh_token,
+    email: user.email,
+  };
+}
+
 // Checks the email and password with Supabase Auth.
 // A new client is used each time, so one user's session never
 // mixes with another user's or with the main database client.
@@ -102,7 +113,7 @@ async function signIn(email, password) {
   const authClient = createClient(SUPABASE_URL, SUPABASE_KEY, clientOptions);
   const { data, error } = await authClient.auth.signInWithPassword({ email, password });
   if (error) throw error;
-  return { token: data.session.access_token, email: data.user.email };
+  return toSession(data);
 }
 
 // Runs before every task route: finds out who is making the request
@@ -183,6 +194,28 @@ app.post("/api/auth/login", async (req, res) => {
     if (error.status === 429) {
       return res.status(429).json({ message: "Too many attempts. Please wait and try again." });
     }
+    sendServerError(res, error);
+  }
+});
+
+// POST: get a new token when the old one has expired
+app.post("/api/auth/refresh", async (req, res) => {
+  const expired = { message: "Your session has expired. Please sign in again." };
+  try {
+    const { refreshToken } = req.body ?? {};
+    if (typeof refreshToken !== "string" || !refreshToken) {
+      return res.status(401).json(expired);
+    }
+    const authClient = createClient(SUPABASE_URL, SUPABASE_KEY, clientOptions);
+    const { data, error } = await authClient.auth.refreshSession({
+      refresh_token: refreshToken,
+    });
+    if (error?.status >= 400 && error.status < 500 && error.status !== 429) {
+      return res.status(401).json(expired);
+    }
+    if (error) throw error;
+    res.json(toSession(data));
+  } catch (error) {
     sendServerError(res, error);
   }
 });

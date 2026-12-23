@@ -1,6 +1,28 @@
 // The backend address comes from frontend/.env
 const API_URL = import.meta.env.VITE_API_URL;
 
+// Reads the saved session: { token, refreshToken, email } or null
+export function getSavedSession() {
+  try {
+    return JSON.parse(localStorage.getItem("session"));
+  } catch {
+    return null;
+  }
+}
+
+// Gets a new session when the token has expired. If several requests need
+// one at the same moment, they all share the same refresh request.
+let refreshRequest = null;
+export function refreshSession() {
+  refreshRequest ??= sendRequest("/auth/refresh", {
+    method: "POST",
+    body: { refreshToken: getSavedSession()?.refreshToken },
+  }).finally(() => {
+    refreshRequest = null;
+  });
+  return refreshRequest;
+}
+
 // Sends a request to the backend and returns its JSON.
 // Throws an error with a friendly message if anything goes wrong.
 export async function sendRequest(path, { method = "GET", body, token } = {}) {

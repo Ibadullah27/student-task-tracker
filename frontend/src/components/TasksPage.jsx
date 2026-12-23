@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { sendRequest } from "../api.js";
+import { refreshSession, sendRequest } from "../api.js";
 import Header from "./Header.jsx";
 import TaskForm from "./TaskForm.jsx";
 import TaskList from "./TaskList.jsx";
 
-function TasksPage({ session, onSignOut, themeToggle }) {
+function TasksPage({ session, onNewSession, onSignOut, themeToggle }) {
   const [tasks, setTasks] = useState([]); // the complete list of tasks
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(""); // problem while loading the list
@@ -18,7 +18,16 @@ function TasksPage({ session, onSignOut, themeToggle }) {
     try {
       return await sendRequest(path, { ...options, token: session.token });
     } catch (error) {
-      // 401 means the token is no longer valid: go back to the sign-in page
+      if (error.status !== 401) throw error;
+    }
+
+    // 401 means the token has expired: get a new one and try once more
+    try {
+      const newSession = await refreshSession();
+      onNewSession(newSession);
+      return await sendRequest(path, { ...options, token: newSession.token });
+    } catch (error) {
+      // Still 401: the user really has to sign in again
       if (error.status === 401) onSignOut(error.message);
       throw error;
     }

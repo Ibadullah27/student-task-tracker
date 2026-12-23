@@ -33,7 +33,7 @@ function AuthPage({ notice, onSignIn, themeToggle }) {
 
     setSending(true);
     try {
-      // Both routes answer with { token, email }
+      // Both routes answer with { token, refreshToken, email }
       const session = await sendRequest(isNew ? "/auth/signup" : "/auth/login", {
         method: "POST",
         body: { email: email.trim(), password },
