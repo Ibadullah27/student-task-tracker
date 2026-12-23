@@ -1,7 +1,7 @@
 import TaskCard from "./TaskCard.jsx";
 
 // Decides what to show: loading, error, empty message or the cards
-function TaskList({ tasks, loading, error }) {
+function TaskList({ tasks, loading, error, onEdit, onDelete }) {
   if (loading) {
     return <p className="message" role="status">Loading...</p>;
   }
@@ -15,7 +15,7 @@ function TaskList({ tasks, loading, error }) {
   return (
     <ul className="task-list">
       {tasks.map((task) => (
-        <TaskCard key={task.id} task={task} />
+        <TaskCard key={task.id} task={task} onEdit={onEdit} onDelete={onDelete} />
       ))}
     </ul>
   );

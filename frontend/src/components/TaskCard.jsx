@@ -9,8 +9,8 @@ function formatDate(dueDate) {
   });
 }
 
-// Shows one task
-function TaskCard({ task }) {
+// Shows one task with its buttons
+function TaskCard({ task, onEdit, onDelete }) {
   return (
     <li className="card">
       <div className="card-top">
@@ -30,6 +30,13 @@ function TaskCard({ task }) {
           <dd>{formatDate(task.dueDate)}</dd>
         </div>
       </dl>
+
+      <div className="actions">
+        <button type="button" onClick={() => onEdit(task)}>Edit</button>
+        <button type="button" className="danger" onClick={() => onDelete(task)}>
+          Delete
+        </button>
+      </div>
     </li>
   );
 }

@@ -11,8 +11,19 @@ function validate(form) {
   return errors;
 }
 
-function TaskForm({ onSave }) {
-  const [form, setForm] = useState(emptyForm);
+// The same form adds and edits. "task" is null when adding a new task.
+function TaskForm({ task, onSave, onCancel }) {
+  // When editing, start with the values of the selected task
+  const [form, setForm] = useState(
+    task
+      ? {
+          title: task.title,
+          description: task.description ?? "",
+          priority: task.priority,
+          dueDate: task.dueDate,
+        }
+      : emptyForm
+  );
   const [errors, setErrors] = useState({}); // messages beside the fields
   const [serverError, setServerError] = useState(""); // message from the API
   const [saving, setSaving] = useState(false);
@@ -46,7 +57,7 @@ function TaskForm({ onSave }) {
   // noValidate turns off browser popups so our own messages are shown
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
-      <h2>Add a task</h2>
+      <h2>{task ? "Edit task" : "Add a task"}</h2>
 
       <div className="field">
         <label htmlFor="title">Title</label>
@@ -55,6 +66,7 @@ function TaskForm({ onSave }) {
           name="title"
           value={form.title}
           onChange={handleChange}
+          autoFocus={Boolean(task)}
           aria-invalid={Boolean(errors.title)}
           aria-describedby="title-error"
         />
@@ -107,8 +119,13 @@ function TaskForm({ onSave }) {
       {serverError && <p className="form-error" role="alert">{serverError}</p>}
 
       <button type="submit" className="primary" disabled={saving}>
-        {saving ? "Saving..." : "Add task"}
+        {saving ? "Saving..." : task ? "Save changes" : "Add task"}
       </button>
+      {task && (
+        <button type="button" className="cancel" onClick={onCancel} disabled={saving}>
+          Cancel
+        </button>
+      )}
     </form>
   );
 }

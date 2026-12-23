@@ -214,6 +214,40 @@ textarea {
   font-weight: 600;
 }
 
+/* Smaller buttons: card actions and Cancel */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.actions button,
+.cancel {
+  min-height: 40px;
+  padding: 6px 14px;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid #8593a5;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.actions button:hover,
+.cancel:hover {
+  background: var(--page);
+}
+
+.actions .danger {
+  color: var(--error);
+}
+
+.cancel {
+  width: 100%;
+  margin-top: 8px;
+}
+
 /* Loading, empty and error messages */
 .message {
   background: var(--surface);
