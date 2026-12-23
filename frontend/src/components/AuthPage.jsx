@@ -7,6 +7,7 @@ function AuthPage({ notice, onSignIn, themeToggle }) {
   const [isNew, setIsNew] = useState(false); // true = create account
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({}); // messages beside the fields
   const [serverError, setServerError] = useState("");
   const [sending, setSending] = useState(false);
@@ -48,6 +49,7 @@ function AuthPage({ notice, onSignIn, themeToggle }) {
   function switchMode() {
     setIsNew(!isNew);
     setPassword("");
+    setShowPassword(false);
     setErrors({});
     setServerError("");
   }
@@ -88,15 +90,24 @@ function AuthPage({ notice, onSignIn, themeToggle }) {
               <label htmlFor="password">
                 Password{isNew && " (at least 8 characters)"}
               </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete={isNew ? "new-password" : "current-password"}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby="password-error"
-              />
+              <div className="password-box">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={isNew ? "new-password" : "current-password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby="password-error"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
               <p className="field-error" id="password-error">{errors.password}</p>
             </div>
 
