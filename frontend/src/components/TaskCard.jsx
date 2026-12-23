@@ -24,10 +24,10 @@ function TaskCard({ task, onEdit, onDelete, onToggle }) {
   const isOverdue = task.status === "Pending" && task.dueDate < getLocalToday();
 
   return (
-    <li className="card">
+    <li className={`card ${task.status === "Done" ? "card-done" : ""}`}>
       <div className="card-top">
         <h3>{task.title}</h3>
-        <span className="status">{task.status}</span>
+        <span className={`status status-${task.status.toLowerCase()}`}>{task.status}</span>
       </div>
 
       {task.description && <p className="description">{task.description}</p>}
@@ -47,11 +47,11 @@ function TaskCard({ task, onEdit, onDelete, onToggle }) {
       </dl>
 
       <div className="actions">
-        <button type="button" onClick={() => onToggle(task)}>
+        <button type="button" className="button" onClick={() => onToggle(task)}>
           {task.status === "Pending" ? "Mark as Done" : "Mark as Pending"}
         </button>
-        <button type="button" onClick={() => onEdit(task)}>Edit</button>
-        <button type="button" className="danger" onClick={() => onDelete(task)}>
+        <button type="button" className="button" onClick={() => onEdit(task)}>Edit</button>
+        <button type="button" className="button danger" onClick={() => onDelete(task)}>
           Delete
         </button>
       </div>

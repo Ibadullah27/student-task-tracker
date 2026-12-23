@@ -1,10 +1,21 @@
-// Top bar with the title and the number of pending tasks
-function Header({ pendingCount }) {
+import Logo from "./Logo.jsx";
+
+// Top bar: title, number of pending tasks, and the signed-in user
+function Header({ pendingCount, email, onSignOut, themeToggle }) {
   return (
     <header className="header">
       <div className="header-inner">
-        <h1>Student Task Tracker</h1>
-        <p>Pending tasks: <strong>{pendingCount}</strong></p>
+        <h1><Logo /></h1>
+        <p className="pending">
+          Pending tasks: <strong>{pendingCount}</strong>
+        </p>
+        <div className="account">
+          <span className="email">{email}</span>
+          {themeToggle}
+          <button type="button" className="button" onClick={onSignOut}>
+            Sign out
+          </button>
+        </div>
       </div>
     </header>
   );

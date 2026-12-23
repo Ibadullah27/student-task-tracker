@@ -118,11 +118,11 @@ function TaskForm({ task, onSave, onCancel }) {
 
       {serverError && <p className="form-error" role="alert">{serverError}</p>}
 
-      <button type="submit" className="primary" disabled={saving}>
+      <button type="submit" className="button primary" disabled={saving}>
         {saving ? "Saving..." : task ? "Save changes" : "Add task"}
       </button>
       {task && (
-        <button type="button" className="cancel" onClick={onCancel} disabled={saving}>
+        <button type="button" className="button cancel" onClick={onCancel} disabled={saving}>
           Cancel
         </button>
       )}
