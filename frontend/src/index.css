@@ -554,3 +554,28 @@ textarea {
     color: #ffc861;
   }
 }
+
+/* Password box with a Show / Hide button inside it */
+.password-box {
+  position: relative;
+}
+
+.password-box input {
+  padding-right: 68px;
+}
+
+.password-box input::-ms-reveal {
+  display: none; /* Edge adds its own eye button */
+}
+
+.password-box button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  padding: 0 14px;
+  color: var(--accent);
+  background: none;
+  border: none;
+  font-weight: 600;
+}
