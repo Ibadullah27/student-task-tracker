@@ -1,6 +1,7 @@
 # Student Task Tracker
 
 A web app to add, view, edit, delete, search and filter student tasks.
+Users sign in with an email and password, and each user sees only their own tasks.
 
 - **Frontend:** React (Vite) and plain CSS, in `frontend`
 - **Backend:** Node.js and Express REST API, in `backend`
@@ -28,6 +29,12 @@ create table if not exists public.tasks (
 alter table public.tasks enable row level security;
 
 grant select, insert, update, delete on public.tasks to service_role;
+
+-- The owner of each task
+alter table public.tasks
+  add column if not exists user_id uuid references auth.users(id) on delete cascade;
+
+create index if not exists tasks_user_id_idx on public.tasks (user_id);
 ```
 
 ## 2. Install
@@ -69,20 +76,26 @@ Open http://localhost:5173
 
 ## API
 
+Every `/api/tasks` request needs the header `Authorization: Bearer TOKEN`.
+The sign-up and login requests return the token, which lasts one hour by default.
+Task requests without a valid token return 401.
+
 | Method | URL | Purpose | Success | Errors |
 |---|---|---|---|---|
-| GET | `/api/tasks` | All tasks | 200 | 500 |
-| GET | `/api/tasks/:id` | One task | 200 | 404, 500 |
-| POST | `/api/tasks` | Create a task | 201 | 400, 500 |
-| PUT | `/api/tasks/:id` | Full update | 200 | 400, 404, 500 |
-| PATCH | `/api/tasks/:id` | Partial update | 200 | 400, 404, 500 |
-| DELETE | `/api/tasks/:id` | Delete a task | 200 | 404, 500 |
+| POST | `/api/auth/signup` | Create an account | 201 | 400, 500 |
+| POST | `/api/auth/login` | Sign in | 200 | 400, 401, 429, 500 |
+| GET | `/api/tasks` | All tasks of the user | 200 | 401, 500 |
+| GET | `/api/tasks/:id` | One task | 200 | 401, 404, 500 |
+| POST | `/api/tasks` | Create a task | 201 | 400, 401, 500 |
+| PUT | `/api/tasks/:id` | Full update | 200 | 400, 401, 404, 500 |
+| PATCH | `/api/tasks/:id` | Partial update | 200 | 400, 401, 404, 500 |
+| DELETE | `/api/tasks/:id` | Delete a task | 200 | 401, 404, 500 |
 
 Errors look like this: `{ "message": "Task not found." }`
 
 ## 5. Deploy to Vercel
 
 1. Import this repository and set **Root Directory** to `backend`. Add `SUPABASE_URL`, `SUPABASE_KEY` and `CLIENT_URL`, then deploy.
-2. Open the live backend URL followed by `/api/tasks` and check that it returns JSON.
+2. Open the live backend URL followed by `/api/tasks` and check that it returns the JSON message "Please sign in first."
 3. Import the same repository again and set **Root Directory** to `frontend`. Add `VITE_API_URL` with the live backend URL (no slash at the end), then deploy.
 4. In the backend project, change `CLIENT_URL` to the live frontend URL (no slash at the end) and redeploy.
